@@ -163,6 +163,10 @@ The function images are published on Docker Hub under
 ```
 faas-cli deploy
 ```
+After every faas-cli deploy, so that the scaling for the function is overwritten, incase it get removed:
+foreach ($f in "low-cpu-use","medium-cpu","heavy-cpu","variable-work") {
+  kubectl label deploy $f -n openfaas-fn com.openfaas.scale.min=0 com.openfaas.scale.max=5 --overwrite
+}
 
 Kubernetes pulls the published images automatically. Invoke one to confirm:
 
