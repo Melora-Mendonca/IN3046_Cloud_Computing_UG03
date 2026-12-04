@@ -8,22 +8,34 @@ functions:
     handler: ./low-cpu-use
     image: mmendonca30/low-cpu-use:latest
     imagePullPolicy: IfNotPresent
+    labels:
+      com.openfaas.scale.min: "0"
+      com.openfaas.scale.max: "5"
 
   medium-cpu:
     lang: python3-http
     handler: ./medium-cpu
     image: mmendonca30/medium-cpu:latest
     imagePullPolicy: IfNotPresent
+    labels:
+      com.openfaas.scale.min: "0"
+      com.openfaas.scale.max: "5"
 
   heavy-cpu:
     lang: python3-http
     handler: ./heavy-cpu
     image: mmendonca30/heavy-cpu:latest
     imagePullPolicy: IfNotPresent
+    labels:
+      com.openfaas.scale.min: "0"
+      com.openfaas.scale.max: "5"
     
   variable-work:
     lang: python3-http
     handler: ./variable-work
     image: mmendonca30/variable-work:latest
     imagePullPolicy: IfNotPresent
+    labels:
+      com.openfaas.scale.min: "0"
+      com.openfaas.scale.max: "5"
 
