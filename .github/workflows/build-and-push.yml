@@ -1,0 +1,47 @@
+# Names the workflow
+name: build-and-push-functions
+
+# Instructs github actions to run this workflow everytime code is pushed to the main branch, 
+# and the changes are in the functions folder or the workflow file itself has been modifed.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Functions/**"
+      - ".github/workflows/build-and-push.yml"
+  # Gives an option to run the workflow manually if the automated workflow fails
+  workflow_dispatch:
+
+
+# Defines the job called Build-push and makes sure it runs on a fresh, new and temporary, 
+# github-provided Linux virtual Manchine. This machine will be destroyed after the run with no history stored
+jobs:
+  build-push:
+    runs-on: ubuntu-latest
+    steps:
+      # Clones the repo onto the VM
+      - uses: actions/checkout@v4
+
+      # Installs FaaS-CLI and runs it
+      - name: Install faas-cli
+        run: curl -sLS https://cli.openfaas.com | sudo sh
+
+      # GitHub runners are amd64, so images built here are linux/amd64 by default,
+      # Scopes to the functions folder and runs the build step in sequence. It will build every function in 
+      # the folder and creates four local Docker images on the VM.
+      - name: Build all functions from stack.yaml
+        working-directory: Functions
+        run: |
+          faas-cli version
+          faas-cli build
+
+      # Authenticates the VM against Docker Hub using repo secrets, so the next step can push the images built above.
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Push all function images
+        working-directory: Functions
+        run: faas-cli push
