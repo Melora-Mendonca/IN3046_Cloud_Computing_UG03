@@ -5,9 +5,6 @@ member runs an identical minikube + OpenFaaS CE cluster on their own laptop.
 
 ## Repo layout
 
-(Folders appear on GitHub as their owners commit their first files; empty
-folders are not tracked by Git.)
-
 - `Functions/`  demo Python functions + `stack.yaml` + build template
                 (owner: A)
 
@@ -27,8 +24,8 @@ and update this table only if the team agrees to upgrade together.
 | Python          | 3.10+     | `python --version`      |
 | Docker Hub      | free account; required to PUBLISH images, not to pull/deploy | https://hub.docker.com |
 
-Note: faas-cli v0.18.18 has a bug where `faas-cli up` (the BUILD step) fails
-on Windows. macOS/Linux users can use `faas-cli up` normally; Windows users
+Note: faas-cli v0.18.18 has a bug where `faas-cli up`  fails on Windows. 
+macOS/Linux users may be able to use `faas-cli up` normally; Windows users
 follow the manual build steps in Section 6. Deploys work everywhere with
 v0.18.18.
 
@@ -181,7 +178,7 @@ studies. Second invocations are warm and fast.)
 
 ## Building a function
 
-### Publishing images (normal path: let CI do it)
+### Publishing images (normal path: let CI (GitHub workflow) do it)
 
 Any change pushed to `main` under `Functions/` is built and published to
 Docker Hub automatically by GitHub Actions (`.github/workflows/build-and-push.yml`).
@@ -190,7 +187,7 @@ green tick, then `faas-cli deploy` as usual.
 
 Requires no setup on your machine beyond a GitHub account.
 
-### Testing changes locally before pushing (the dev loop)
+### Testing changes locally before pushing
 
 To test a handler change on your own minikube before opening a PR:
 
@@ -201,13 +198,13 @@ To test a handler change on your own minikube before opening a PR:
     echo "test" | faas-cli invoke <function>
 
 The locally built image shadows the Docker Hub one inside your own minikube
-(same tag, imagePullPolicy IfNotPresent), so only YOU see the change until it
+(same tag, imagePullPolicy IfNotPresent), so only you see the change until it
 is merged and CI publishes it.
 
 ### If you must build or push manually
 
 - ALL images shared with the team or deployed to AKS/Cloud Run must be
-  `linux/amd64` (team rule 2). On an Intel/AMD machine plain `docker build`
+  `linux/amd64`. On an Intel/AMD machine plain `docker build`
   produces amd64; on an Apple Silicon Mac it does NOT. The safe command on
   any machine is:
 
@@ -216,7 +213,7 @@ is merged and CI publishes it.
 - Prefer CI for publishing. Only push manually if GitHub Actions is
   unavailable, and use the buildx command above.
 
-### Build-context layout (why the folders look like this)
+### Build-context layout 
 
 The template's `requirements.txt` (which includes flask) must sit at the
 build-context ROOT; the function's own `requirements.txt` (if any) goes
@@ -224,7 +221,7 @@ inside `function/`. Reversing these produces containers that crash with
 `No module named 'flask'`. If a function has no requirements, an EMPTY
 `requirements.txt` must still exist at the root (the Dockerfile COPYs it).
 
-Windows note: `faas-cli up` (the BUILD step) fails on Windows with
+Windows note: `faas-cli up` fails on Windows with
 `unsupported protocol scheme "c"` (v0.18.18 bug). Use the docker commands
 above instead. macOS/Linux users may use `faas-cli up`.
 
