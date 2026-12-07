@@ -179,46 +179,55 @@ echo "test" | faas-cli invoke low-cpu-use
 from Docker Hub. That is normal, and it is the cold start the project
 studies. Second invocations are warm and fast.)
 
-### Building a function (only when its code changes)
+## Building a function
 
-macOS/Linux: `faas-cli up` works normally, then push:
+### Publishing images (normal path: let CI do it)
 
-```
-faas-cli up
-docker tag low-cpu-use:latest mmendonca30/low-cpu-use:latest
-docker push mmendonca30/low-cpu-use:latest
-```
+Any change pushed to `main` under `Functions/` is built and published to
+Docker Hub automatically by GitHub Actions (`.github/workflows/build-and-push.yml`).
+You do not need to build or push manually. Wait for the Actions tab to show a
+green tick, then `faas-cli deploy` as usual.
 
-Windows: `faas-cli up` (v0.18.18) fails with
-`unsupported protocol scheme "c"` (known bug: the template path is treated
-as a URL). Build manually instead (PowerShell, in `Functions/`):
+Requires no setup on your machine beyond a GitHub account.
 
-```powershell
-$f = "low-cpu-use"   # repeat for each changed function
-New-Item -ItemType Directory -Force -Path "build\$f\function" | Out-Null
-Copy-Item "$f\handler.py" "build\$f\function\handler.py" -Force
-Copy-Item "$f\requirements.txt" "build\$f\function\requirements.txt" -ErrorAction SilentlyContinue
-Copy-Item "template\python3-http\requirements.txt" "build\$f\requirements.txt" -Force
-Copy-Item "template\python3-http\Dockerfile" "build\$f\Dockerfile" -Force
-Copy-Item "template\python3-http\index.py" "build\$f\index.py" -Force
-docker build -t "$f`:latest" "build\$f"
-docker tag "$f`:latest" "mmendonca30/$f`:latest"
-docker push "mmendonca30/$f`:latest"
-```
+### Testing changes locally before pushing (the dev loop)
 
-Then `faas-cli deploy` again.
+To test a handler change on your own minikube before opening a PR:
 
-Important build details:
-- Builds run on the HOST Docker (do NOT apply `minikube docker-env` for
-  this flow): images are distributed via Docker Hub, not local cluster
-  images.
-- The template's `requirements.txt` (which includes flask) must sit at the
-  build-context ROOT; the function's own `requirements.txt` goes inside
-  `function/`. Reversing these produces containers that crash with
-  `No module named 'flask'`.
-- OpenFaaS CE only deploys images it can verify as PUBLIC. Function images
-  must live in public Docker Hub repositories. This is why images must
-  never contain secrets or personal data (see Team rules).
+    minikube docker-env | Invoke-Expression      # PowerShell
+    # macOS/Linux bash/zsh: eval $(minikube docker-env)
+    docker build -t mmendonca30/<function>:latest Functions/build/<function>
+    faas-cli deploy
+    echo "test" | faas-cli invoke <function>
+
+The locally built image shadows the Docker Hub one inside your own minikube
+(same tag, imagePullPolicy IfNotPresent), so only YOU see the change until it
+is merged and CI publishes it.
+
+### If you must build or push manually
+
+- ALL images shared with the team or deployed to AKS/Cloud Run must be
+  `linux/amd64` (team rule 2). On an Intel/AMD machine plain `docker build`
+  produces amd64; on an Apple Silicon Mac it does NOT. The safe command on
+  any machine is:
+
+      docker buildx build --platform linux/amd64 -t mmendonca30/<function>:latest Functions/build/<function>
+
+- Prefer CI for publishing. Only push manually if GitHub Actions is
+  unavailable, and use the buildx command above.
+
+### Build-context layout (why the folders look like this)
+
+The template's `requirements.txt` (which includes flask) must sit at the
+build-context ROOT; the function's own `requirements.txt` (if any) goes
+inside `function/`. Reversing these produces containers that crash with
+`No module named 'flask'`. If a function has no requirements, an EMPTY
+`requirements.txt` must still exist at the root (the Dockerfile COPYs it).
+
+Windows note: `faas-cli up` (the BUILD step) fails on Windows with
+`unsupported protocol scheme "c"` (v0.18.18 bug). Use the docker commands
+above instead. macOS/Linux users may use `faas-cli up`.
+
 
 ## 7. Daily workflow
 
