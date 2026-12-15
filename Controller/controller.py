@@ -1,4 +1,6 @@
 import os
+import time
+import math
 import requests
 
 PROMETHEUS_URL = "http://127.0.0.1:9090"
@@ -6,6 +8,8 @@ GATEWAY_URL = "http://127.0.0.1:8080"
 FUNCTION_NAMESPACE = "openfaas-fn"
 MIN_REPLICAS = 1
 MAX_REPLICAS = 5
+CHECK_INTERVAL_SECONDS = 15
+CALLS_PER_REPLICA = 10
 
 # Returns how many times a function was called during the last `window`
 # (for example "1m"), as reported by Prometheus. Returns 0.0 when Prometheus
@@ -42,3 +46,38 @@ def set_replicas(function_name, replicas):
     )
     response.raise_for_status()
     return replicas
+
+# Placeholder rule for how many copies a function should have, given how many
+# times it was called in the last minute: one copy for every CALLS_PER_REPLICA
+# calls, rounded up. The real SPES rules will replace this function later.
+# set_replicas keeps the result between MIN_REPLICAS and MAX_REPLICAS.
+def decide_replicas(recent_calls):
+    return math.ceil(recent_calls / CALLS_PER_REPLICA)
+
+# Runs the controller for one function until it is stopped with Ctrl+C.
+# Every CHECK_INTERVAL_SECONDS it reads the recent call count, decides how many
+# copies are needed, changes the replica count only when the answer differs
+# from the last one, and prints a log line. Connection errors are printed and
+# the loop carries on with the next check. Ctrl+C stops it with a short message.
+def run_controller(function_name):
+    last_replicas = None
+    print("Controller started for", function_name, "- press Ctrl+C to stop")
+    try:
+        while True:
+            try:
+                calls = get_recent_calls(function_name)
+                wanted = decide_replicas(calls)
+                if wanted != last_replicas:
+                    last_replicas = set_replicas(function_name, wanted)
+                    action = "set replicas to %d" % last_replicas
+                else:
+                    action = "no change"
+                print("%s calls/min=%.1f -> %s" % (time.strftime("%H:%M:%S"), calls, action))
+            except requests.RequestException as error:
+                print("%s warning: %s" % (time.strftime("%H:%M:%S"), error))
+            time.sleep(CHECK_INTERVAL_SECONDS)
+    except KeyboardInterrupt:
+        print("Controller stopped")
+
+if __name__ == "__main__":
+    run_controller("low-cpu-use")

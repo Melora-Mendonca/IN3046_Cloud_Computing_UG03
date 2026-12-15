@@ -10,7 +10,18 @@ Setup
 
 Current functions:
 
--get_recent_calls(function_name) returns how many times a function was called in the last minute.
--set_replicas(function_name, replicas) sets how many copies of a function run. The number is kept between MIN_REPLICAS and MAX_REPLICAS, which are set at the top of controller.py.
+- get_recent_calls(function_name) returns how many times a function was called in the last minute.
+
+- set_replicas(function_name, replicas) sets how many copies of a function run. The number is kept between MIN_REPLICAS and MAX_REPLICAS, which are set at the top of controller.py.
 
 Note: MAX_REPLICAS is 5 because OpenFaaS Community Edition does not allow more.
+
+- decide_replicas(recent_calls) is the scaling rule: how many copies a function should have for a given call rate. Currently a placeholder (1 copy per 10 calls per minute). The SPES categorisation rules will replace it.
+
+- run_controller(function_name) is the loop. Every 15 seconds it reads the call rate, decides the number of copies, changes it if needed and prints a log line.
+
+Running it
+
+With the cluster started, both port-forwards open and OPENFAAS_PASSWORD set, run this from the Controller folder: python controller.py
+
+It runs for low-cpu-use. Stop it with Ctrl+C. To test it, send calls to the function from another window and watch the log. Copies go up as calls per minute rise and back down to MIN_REPLICAS when idle.
