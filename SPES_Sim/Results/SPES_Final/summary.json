@@ -1,0 +1,68 @@
+{
+  "reference": "BEbillionaireUSD/SPES run.ipynb and cal_corr.py",
+  "configuration": {
+    "max_lag_minutes": 10,
+    "co_occurrence_threshold": 0.7,
+    "zero_inconsistency_threshold": 0.30000000000000004,
+    "random_seed": 42,
+    "training_days": 12,
+    "evaluation_days": 2,
+    "validation_training_days": 9,
+    "forgetting_passes": 6
+  },
+  "dataset": {
+    "catalogue_functions": 72359,
+    "training_functions": 71616,
+    "evaluation_functions": 39388,
+    "training_positive_minute_records": 121325492,
+    "evaluation_positive_minute_records": 18970950
+  },
+  "summary": {
+    "evaluation_minutes": 2880,
+    "functions_with_evaluation_invocations": 39388,
+    "invocation_count": 1866622093,
+    "cold_start_count": 216153,
+    "cold_start_rate_overall": 0.00011579901513573267,
+    "cold_start_rate_median_function": 0.0,
+    "cold_start_rate_p75_function": 0.08622518655806467,
+    "cold_start_rate_p90_function": 0.6666666666666666,
+    "wasted_memory_time_minutes": 24793851,
+    "wasted_memory_time_per_minute": 8608.976041666667,
+    "average_loaded_functions": 15121.119791666666,
+    "median_loaded_functions": 15296.5,
+    "max_loaded_functions": 22213,
+    "category_counts_after_simulation": {
+      "Regular": 15314,
+      "Possible": 9174,
+      "Correlated": 3354,
+      "Appro-Regular": 5269,
+      "Unknown": 1224,
+      "Pulsed": 1908,
+      "Successive": 722,
+      "Always Warm": 1860,
+      "Dense": 389,
+      "New_Poss": 174
+    }
+  },
+  "category_counts_training": {
+    "Correlated": 9044,
+    "Possible": 16969,
+    "Regular": 16376,
+    "Appro-Regular": 6756,
+    "Unknown": 10223,
+    "Pulsed": 7869,
+    "Successive": 2041,
+    "Always Warm": 1860,
+    "Dense": 478
+  },
+  "correlation_target_functions": 26164,
+  "correlation_candidate_pairs": 286677,
+  "supplementary_assignments": 33882,
+  "correlated_validation_cases": 17955,
+  "notes": [
+    "This is an independent Python implementation of the authors' public SPES code.",
+    "The processed input retains the original 12-day training and 2-day evaluation split.",
+    "The notebook's stale-variable use in correlated validation is replaced with the target's own trailing idle time.",
+    "The notebook uses unordered sets and unseeded shuffling; this implementation uses a fixed seed for repeatability."
+  ]
+}
