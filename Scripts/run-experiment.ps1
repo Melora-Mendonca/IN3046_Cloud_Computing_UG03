@@ -31,10 +31,9 @@ Write-Host "==> [$runId] Querying Prometheus for per-function memory" -Foregroun
 # A Prometheus instant query in PromQL.
 $query = 'max by (faas_function) (container_memory_working_set_bytes{namespace="openfaas-fn"})'
 # Creates the body for the request in the style that prometheus's API expects
-$body  = @{ query = $query } | ConvertTo-Json
+$uri   = "http://127.0.0.1:9090/api/v1/query?query=" + [uri]::EscapeDataString($query)
 # Does a HTTP call to the port-forwarded prometheus. It is sent and the JSON response is automatically parsed into powershell objects
-$resp  = Invoke-RestMethod -Uri "http://127.0.0.1:9090/api/v1/query" `
-    -Method Post -ContentType "application/json" -Body $body
+$resp  = Invoke-RestMethod -Uri $uri
 
 # Builds the response shape, with one clean row-object per function, All row objects then get written into one CSV
 $resp.data.result | ForEach-Object {
