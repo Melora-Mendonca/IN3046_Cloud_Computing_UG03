@@ -27,22 +27,30 @@ locust -f Locust/placeholder_test.py --headless -u 5 -r 1 -t 2m --csv "$outDir/l
 if ($LASTEXITCODE -ne 0) { throw "locust failed" }
 
 # Step 2: per-function memory from Prometheus 
-Write-Host "==> [$runId] Querying Prometheus for per-function memory" -ForegroundColor Cyan
-# A Prometheus instant query in PromQL.
-$query = 'max by (faas_function) (container_memory_working_set_bytes{namespace="openfaas-fn"})'
-# Creates the body for the request in the style that prometheus's API expects
-$uri   = "http://127.0.0.1:9090/api/v1/query?query=" + [uri]::EscapeDataString($query)
-# Does a HTTP call to the port-forwarded prometheus. It is sent and the JSON response is automatically parsed into powershell objects
-$resp  = Invoke-RestMethod -Uri $uri
+# Prometheus doesn't scrape container memory, so read metrics-server instead.
+kubectl top pods -n openfaas-fn --no-headers | ForEach-Object {
+    $parts = $_ -split '\s+'
+    $pod   = $parts[0]
 
-# Builds the response shape, with one clean row-object per function, All row objects then get written into one CSV
-$resp.data.result | ForEach-Object {
-    [PSCustomObject]@{
-        function  = $_.metric.faas_function
-        memory_mb = [math]::Round($_.value[1] / 1MB, 2)
-        timestamp = Get-Date -Format "o"
+    # pod name = <function>-<replicaset>-<random>
+    # Function names contain dashes, so match against the known list rather than counting tokens
+    $functions = "low-cpu-use","medium-cpu","heavy-cpu","variable-work"
+    foreach ($f in $functions) {
+        if ($pod -like "$f-*") {
+            [PSCustomObject]@{
+                function  = $f
+                memory_mb = [math]::Round([int]($parts[2] -replace 'Mi', ''), 2)
+                timestamp = Get-Date -Format "o"
+            }
+            break
+        }
     }
-} | Export-Csv "$outDir/memory.csv" -NoTypeInformation 
+} | Export-Csv "$outDir/memory.csv" -NoTypeInformation
+
+# Throws a warning if the memory.csv is empty, don't upload an empty measurement
+$rows = Import-Csv "$outDir/memory.csv"
+if (-not $rows) { throw "memory.csv is empty - no function pods matched" }
+if ($rows.Count -lt 4) { Write-Host "Warning: only $($rows.Count) function(s) matched" -ForegroundColor Yellow }
 
 # Step 3: upload to GCS 
 Write-Host "==> [$runId] Uploading to GCS" -ForegroundColor Cyan
