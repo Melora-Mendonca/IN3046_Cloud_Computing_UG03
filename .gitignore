@@ -1,0 +1,10 @@
+# all experiment results stay in GCS, never in the repo
+results/
+
+# local build contexts from the manual build loop
+Functions/build/
+
+# secrets and caches
+templatebuild.secrets
+*.pyc
+__pycache__/
