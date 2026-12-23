@@ -25,28 +25,6 @@ The simulation produces:
 - `memory_usage_by_minute.csv` – memory usage throughout the evaluation.
 - `summary.json` – overall simulation results and configuration.
 
-## 2. Controller profiles and Locust data
-
-Run this when preparing controller integration or Locust testing:
-
-```powershell
-python azure_profiles.py --data-dir "..\Azure_Traces\processed-spes" --results-dir "..\Results\SPES_Final" --out-dir "..\Results\Profiles"
-```
-
-Generated files:
-
-- `category_summary.csv` – category counts and evaluation metrics.
-- `function_profiles.json` – selected function profiles, including categories, waiting-time information and provisioning parameters.
-- `replay/` – invocation replay files for Locust.
-
-Useful options:
-
-- `--slot-seconds 6` – plays back one Azure minute in six seconds.
-- `--max-functions 10` – limits the number of generated demo profiles.
-- `--call-cap 20` – limits calls within the replay data.
-
-Times in the profiles are expressed in slots. One slot represents one Azure minute.
-
 
 ## Limitations
 
