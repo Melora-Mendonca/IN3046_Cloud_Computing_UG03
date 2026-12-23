@@ -5,8 +5,6 @@
 | File | Description |
 |---|---|
 | `spes_simulator.py` | Main SPES implementation. Performs function categorisation, forgetting, correlation analysis, strategy validation and evaluation simulation. |
-| `spes_rules.py` | Contains the categorisation rules and strategy definitions used by the profile generator. |
-| `azure_profiles.py` | Generates function profiles and invocation replay data for controller integration and Locust testing. |
 
 
 ## 1. Running the SPES simulation
