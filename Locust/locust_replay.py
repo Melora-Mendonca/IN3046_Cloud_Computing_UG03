@@ -1,37 +1,4 @@
 """Replays real Azure evaluation-trace invocations against OpenFaaS functions.
-
-What it does
-  * Reads evaluation_events.csv.gz directly (columns: function_index, day,
-    minute_of_day, invocation_count).
-  * Picks a few Azure functions (seeded random) and
-    sends each one to its own OpenFaaS endpoint, so their histories stay separate.
-  * Replays the recorded counts exactly, minute by minute. Nothing is capped,
-    added or randomised except the choice of functions.
-
-Assumptions (also printed at the start of every run)
-  * The trace has one-minute resolution, so the N requests of an Azure minute are
-    spaced evenly across that minute (request k at (k + 0.5) / N of the minute).
-  * SPEED compresses time: SPEED=12 replays one Azure minute in 5 real seconds.
-    The speed is reported at the start and saved in the run file. SPEED=1 is real time.
-    Whatever reads the live metrics (the controller) must use the same speed.
-  * Requests are sent on schedule whether or not earlier ones have finished.
-
-
-Settings (environment variables, all optional)
-  EVAL_FILE        path to evaluation_events.csv.gz   (default Azure_Traces/processed-spes/...)
-  SEED             seed for the random choices         (default: a new random seed each run,
-                   printed and saved, so any run can be repeated with SEED=<that number>)
-  FUNCTIONS        how many Azure functions to replay  (default 4)
-  ENDPOINTS        comma list of OpenFaaS function names, one per replayed function
-                   (default low-cpu-use,medium-cpu,heavy-cpu,variable-work)
-  WINDOW_MINUTES   length of the replayed chunk in Azure minutes (default 180)
-  DAY, START_MINUTE   fix the chunk. Left unset, a random day (13 or 14) and a random
-                   start time are chosen from the seed
-  SPEED            time compression factor             (default 12 -> a 180 minute window takes 15 min)
-  MIN_ACTIVE_FRAC  only choose functions active in at least this share of the window (default 0.2)
-  MAX_PER_MINUTE   only choose functions whose busiest minute is at most this (default 30)
-  OPENFAAS_USER / OPENFAAS_PASSWORD   only sent if the password is set
-
 """
 import itertools
 import os
