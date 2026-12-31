@@ -12,3 +12,6 @@ __pycache__/
 # deploy script runtime files
 pf.log
 pf.pid
+
+# Manifest file
+replay_manifest.json
