@@ -8,3 +8,7 @@ Functions/build/
 templatebuild.secrets
 *.pyc
 __pycache__/
+
+# deploy script runtime files
+pf.log
+pf.pid

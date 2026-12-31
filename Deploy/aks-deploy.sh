@@ -46,9 +46,16 @@ helm upgrade openfaas --install openfaas/openfaas --namespace openfaas --set fun
 # Blocks until the gateway deployment reports successfully rolled out
 kubectl -n openfaas rollout status deploy/gateway
 
+# The deploy step and smoke test talk to the gateway at 127.0.0.1:8080, which needs a port-forward. 
+# Start one in the background which the teardown script stops later.
+echo "==> Starting gateway port-forward in the background"
+kubectl port-forward -n openfaas svc/gateway 8080:8080 > pf.log 2>&1 &
+echo $! > pf.pid
+sleep 5
+
 # Deploys all four functions. faas-cli resolves the template/ directory
 # The deploy must run from inside Functions/
-echo "==> Deploying the four functions (pulled from Docker Hub)"
+
 # faas-cli may not be on the path inside Git Bash as Windows installs it
 # elsewhere. If that is the case fall back to the known Windows location.
 FAAS="faas-cli"
@@ -56,10 +63,18 @@ if ! command -v faas-cli >/dev/null 2>&1; then
     FAAS="/c/tools/faas-cli.exe"
 fi
 
+# A fresh cluster auto-generates a new basic-auth password, so faas-cli is logged in here automatically (overwrites the saved credential).
+echo "==> Logging in to the gateway"
+PW=$(kubectl -n openfaas get secret basic-auth -o jsonpath="{.data.basic-auth-password}" | base64 -d)
+echo "$PW" | $FAAS login -u admin --password-stdin
+
+echo "==> Deploying the four functions (pulled from Docker Hub)"
 (cd Functions && $FAAS deploy)
 
+
 # Prints the smoke-test steps to run manually, and then reminds to run aks-teardown.sh before finishing.
-echo "==> Done. Smoke test:"
-echo "    kubectl port-forward -n openfaas svc/gateway 8080:8080"
-echo "    echo \"test\" | faas-cli invoke low-cpu-use"
-echo "    THEN run aks-teardown.sh before finishing the session."
+echo "==> Done. Smoke test (the gateway forward is already running):"
+echo "    kubectl get pods -n openfaas-fn"
+echo "    faas-cli invoke low-cpu-use"
+echo "    THEN run aks-teardown.sh, which also stops the port-forward."
+

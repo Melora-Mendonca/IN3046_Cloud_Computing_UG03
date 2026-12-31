@@ -14,3 +14,9 @@ echo "==> Deleting AKS cluster + resource group"
 az group delete --name "$RG" --yes
 echo "Deletion Completed. Verify in the Azure portal:"
 echo "  - resource group gone, billing shows no AKS hours after today."
+
+# Stop the background port-forward started by aks-deploy.sh
+if [ -f pf.pid ]; then
+    kill $(cat pf.pid) 2>/dev/null || true
+    rm -f pf.pid
+fi
