@@ -54,5 +54,6 @@ All of the above were hit and fixed immediately; the final script runs smoothly 
 
 ## Verdict
 
-AKS is proven for the January experiments: same OpenFaaS, same functions, same gateway API, deploy script functional, costs negligible with same-day teardown. Remaining validation: one from-scratch script run (create -> deploy -> invoke -> teardown) to confirm the final script version 
-end-to-end - scheduled at the start of the next session.
+AKS is proven for the January experiments: same OpenFaaS, same functions, same gateway API, deploy script functional, costs negligible with same-day teardown. 
+
+From-scratch validation of the final script: confirmed on 31 Dec – one command from nothing to four functions serving requests (create → helm → forward → auto-login → deploy → invoke), pods ready in ~25 s, warm invokes 1.13 s / 1.32 s.
