@@ -4,6 +4,14 @@ Replays real invocation counts from the Azure evaluation trace against the four
 OpenFaaS functions. Locust only generates load: The SPES controller sees the traffic through
 Prometheus.
 
+## How to run
+
+```powershell
+locust -f locust_replay.py --headless -u 4 -t <duration> --host http://127.0.0.1:8080
+```
+
+Replace duration with whatever run time limit you want to in the format: `10m`
+
 ## What it does
 - Reads `Azure_Traces/processed-spes/evaluation_events.csv.gz` directly.
 - Chooses a random chunk of the trace (a random day, 13 or 14, and a random start
