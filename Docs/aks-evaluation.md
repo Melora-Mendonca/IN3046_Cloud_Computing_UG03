@@ -42,6 +42,7 @@ before every region change.
 (size x zone x quota).
 5. helm --create-namespace only creates the release namespace, not the chart's functionNamespace (openfaas-fn). Masked on minikube where the namespace pre-existed. It was later fixed in the script.
 6. faas-cli resolves template/ relative to cwd, and may not be on Git Bash's PATH. Script now runs deploy in a Functions/ subshell with a PATH fallback.
+7. The deploy and smoke steps need the gateway port-forward before faas-cli runs – final script starts it in the background and the teardown stops it once the script ends.
 
 ## Issues and fixes
 
