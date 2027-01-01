@@ -5,7 +5,8 @@
 # The inputs for the script
 param(
     [Parameter(Mandatory)] [ValidateSet("A","B","C")] [string]$Config,
-    [Parameter(Mandatory)] [int]$Run
+    [Parameter(Mandatory)] [int]$Run,
+    [Parameter(Mandatory=$false)][string]$HostUrl = "http://127.0.0.1:8080"
 )
 
 # This is the safety switch and it turns any cmdlet error into an immediate halt instead of printing the error and continuing.
@@ -19,7 +20,7 @@ $env:SPEED = "12"
 # Stores the timestamp, formatted to match the schema's run-id rule.
 $stamp  = Get-Date -Format "yyyyMMdd-HHmm"
 $runId  = "${stamp}-${Config}-run${Run}"
-$outDir = "results\$runId"
+$outDir = Join-Path (Get-Location).Path "results\$runId"
 # Creates a new folder locally for the run
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 
@@ -73,9 +74,11 @@ $memJob = Start-Job -ScriptBlock {
 # The replay stops itself when the window is done and -t 20m is only a safety cap.
 Write-Host "==> [$runId] Starting trace replay" -ForegroundColor Cyan
 # Calls the load-generator
-locust -f Locust/locust_replay.py --headless -u 4 -t 20m --csv "$outDir/locust"
-# A guard for external commands, so that the script doesn't produce invalid code
+# In Step 4:
+locust -f Locust/locust_replay.py --headless -u 4 -t 20m --host $HostUrl --csv "$outDir/locust"
 if ($LASTEXITCODE -ne 0) { throw "locust failed" }
+if (-not (Test-Path "$outDir/locust_stats.csv") -or -not (Import-Csv "$outDir/locust_stats.csv").Count) { throw "locust produced no request data" }
+
 
 # Throws a warning if the memory.csv is empty, don't upload an empty measurement
 $rows = Import-Csv "$outDir/memory.csv"
