@@ -9,6 +9,7 @@ ROOT = replay.ROOT # Reuses the repo-root path so the manifest is in the same lo
 # Builds a look-up dictionary, from the simulator's offline classification
 cats = pd.read_csv(ROOT / "SPES_Sim" / "Results" / "SPES_Final" / "category_assignments.csv")
 cat_by_index = dict(zip(cats["function_index"], cats["category"]))
+forget_by_index = dict(zip(cats["function_index"], cats["forget_day"]))
 
 # Creates the manifest itself using the run parameters from the locust_replay file
 manifest = {
@@ -22,11 +23,12 @@ manifest = {
 
 # Walks the four chosen functions
 for function_index, endpoint, counts in replay.RUN:
-    # For each function it adds which endpoint it maps to, its offline category, and two workload facts computed from the counts – total requests and peak rate.
+    # For each function it adds which endpoint it maps to, its offline category, the forget by date, and two workload facts computed from the counts – total requests and peak rate.
     manifest["functions"].append({
         "function_index": function_index,
         "endpoint": endpoint,
         "category": cat_by_index.get(function_index, "Unknown"),
+        "forget_day": forget_by_index.get(function_index),  # Nothing if the simulator never assigned one
         "total_requests": int(counts.sum()),
         "peak_per_minute": int(counts.max()),
     })
