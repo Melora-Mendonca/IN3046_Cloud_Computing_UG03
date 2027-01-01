@@ -12,6 +12,10 @@ param(
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path -Parent $PSScriptRoot)   # repo root, wherever it's cloned locally
 
+# Fixed workload: the same seed and speed for every config, so configs A, B and C replay identical traffic
+$env:SEED  = "36447"
+$env:SPEED = "12"
+
 # Stores the timestamp, formatted to match the schema's run-id rule.
 $stamp  = Get-Date -Format "yyyyMMdd-HHmm"
 $runId  = "${stamp}-${Config}-run${Run}"
@@ -19,40 +23,70 @@ $outDir = "results\$runId"
 # Creates a new folder locally for the run
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 
-# Step 1: generates load 
-Write-Host "==> [$runId] Starting Locust (5 users, 2 min)" -ForegroundColor Cyan
-# Calls the external load-generator
-locust -f Locust/placeholder_test.py --headless -u 5 -r 1 -t 2m --csv "$outDir/locust"
+# Step 1: regenerate the manifest from the fixed seed, then stamp the launch time.
+# The stamp is written after the selection but before the replay starts, so the controller can count Azure minutes from 
+# the exact moment traffic begins.
+Write-Host "==> [$runId] Writing replay manifest" -ForegroundColor Cyan
+python Locust/write_manifest.py
+if ($LASTEXITCODE -ne 0) { throw "write_manifest failed" }
+$manifestPath = "Locust/replay_manifest.json"
+$manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
+$manifest | Add-Member -NotePropertyName replay_started_at -NotePropertyValue (Get-Date -Format "o") -Force
+$manifest | ConvertTo-Json -Depth 5 | Set-Content $manifestPath
+
+# Step 2: start the SPES controller for configs B and C. Config A does not use SPES as it is a baseline.
+# Started before the load so pre-warming decisions exist from the first minute.
+# Needs OPENFAAS_PASSWORD set in this session (same env var the replay uses for auth).
+$controllerJob = $null
+ if (-not $env:OPENFAAS_PASSWORD) { throw "OPENFAAS_PASSWORD not set - needed for the controller and replay auth" }
+if ($Config -ne "A") {
+    Write-Host "==> [$runId] Starting SPES controller (config $Config)" -ForegroundColor Cyan
+       $controllerJob = Start-Job -ScriptBlock {
+        Set-Location $using:PWD
+        python Controller/controller.py *> "$using:outDir/controller_stdout.txt"
+    }
+    Start-Sleep -Seconds 15   # let it load the training history before the first request
+}
+
+# Step 3: memory sampling during the run. it does one reading per function every 5 seconds, which is written straight to CSV. A single post-run snapshot would miss the scale-up/down cycle.
+Write-Host "==> [$runId] Starting memory sampler" -ForegroundColor Cyan
+$memJob = Start-Job -ScriptBlock {
+    param($csvPath)
+    "function,memory_mb,timestamp" | Set-Content $csvPath
+    while ($true) {
+        kubectl top pods -n openfaas-fn --no-headers 2>$null | ForEach-Object {
+            $parts = $_ -split '\s+'
+            # Function names contain dashes, so it needs to match against the known list
+            foreach ($f in "low-cpu-use","medium-cpu","heavy-cpu","variable-work") {
+                if ($parts[0] -like "$f-*") {
+                    "$f,$([math]::Round([int]($parts[2] -replace 'Mi',''),2)),$((Get-Date).ToString('o'))" | Add-Content $csvPath
+                    break
+                }
+            }
+        }
+        Start-Sleep -Seconds 5
+    }
+} -ArgumentList (Join-Path $outDir "memory.csv")
+
+
+# Step 4: generates load
+# The replay stops itself when the window is done and -t 20m is only a safety cap.
+Write-Host "==> [$runId] Starting trace replay" -ForegroundColor Cyan
+# Calls the load-generator
+locust -f Locust/locust_replay.py --headless -u 4 -t 20m --csv "$outDir/locust"
 # A guard for external commands, so that the script doesn't produce invalid code
 if ($LASTEXITCODE -ne 0) { throw "locust failed" }
-
-# Step 2: per-function memory from Prometheus 
-# Prometheus doesn't scrape container memory, so read metrics-server instead.
-kubectl top pods -n openfaas-fn --no-headers | ForEach-Object {
-    $parts = $_ -split '\s+'
-    $pod   = $parts[0]
-
-    # pod name = <function>-<replicaset>-<random>
-    # Function names contain dashes, so match against the known list rather than counting tokens
-    $functions = "low-cpu-use","medium-cpu","heavy-cpu","variable-work"
-    foreach ($f in $functions) {
-        if ($pod -like "$f-*") {
-            [PSCustomObject]@{
-                function  = $f
-                memory_mb = [math]::Round([int]($parts[2] -replace 'Mi', ''), 2)
-                timestamp = Get-Date -Format "o"
-            }
-            break
-        }
-    }
-} | Export-Csv "$outDir/memory.csv" -NoTypeInformation
 
 # Throws a warning if the memory.csv is empty, don't upload an empty measurement
 $rows = Import-Csv "$outDir/memory.csv"
 if (-not $rows) { throw "memory.csv is empty - no function pods matched" }
 if ($rows.Count -lt 4) { Write-Host "Warning: only $($rows.Count) function(s) matched" -ForegroundColor Yellow }
 
-# Step 3: upload to GCS 
+# Step 5: stop all the background jobs
+Stop-Job $memJob; Remove-Job $memJob
+if ($controllerJob) { Stop-Job $controllerJob; Remove-Job $controllerJob }
+
+# Step 6: upload to GCS
 Write-Host "==> [$runId] Uploading to GCS" -ForegroundColor Cyan
 # Sets the environment variable for this process and it's scripts
 $env:GCS_BUCKET = "in3046-ug03-results"
